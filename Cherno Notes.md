@@ -940,7 +940,51 @@ int main() {
 }
 ```
 
+## Copy Elision
+- The compiler is allowed to skip constructing a temporary and then copying/moving it, and instead construct the object directly in its final location.
+- Only allowed in a specific list of circumstances.
+  - guaranteed for prvalue (pure rvalue) or RVO (return value optimization). Eg. ```Node p{}``` or ```return Node{}```
+  - possible for NRVO (named return value optimization) Eg. {Node e = Node(5); return e;}
+  - Some exceptions / coroutine case.
+  - There is a philosophical reason for this: you wrote a copy constructor for your class that could do anything, and you expect it to run whenever objects of your class are copied according to the rules of C++. If compilers were to unpredictably remove copies, and thus remove pairs of copy/move constructor & destructor calls, they might break your code.
 
+This is okay:
+```cpp
+struct Node {
+    Node() {}
+    Node(const Node&) {
+        assert(false);
+    }
+};
+Node work() {
+    Node T;
+    return T;
+}
+void consume(Node) {};
+
+int main() {
+    consume(work());
+}
+```
+Unfortunately this is not optimized:
+```cpp
+struct Node {
+    Node() {}
+    Node(const Node&) {
+        assert(false);
+    }
+};
+Node work() {
+    Node T;
+    return T;
+}
+void consume(Node) {};
+
+int main() {
+    auto T = work();
+    consume(T);
+}
+```
 
 ## Thread
 
