@@ -89,7 +89,7 @@ void inc(int& value) {
 }
 int main() {
   int a = 48;
-	int& b = a;
+  int& b = a;
   inc(b);
   inc(a); // a not &a. To pass &a we need to declare inc to pass in int pointer
   assert(a == 50);
@@ -237,7 +237,7 @@ int main() {
 - Only present inside methods. Is a pointer to the current object itself.
 - Type of ***this*** is ```class*``` or ```const class*``` depending on whether the method has const. It is ***never*** ```class* const``` or ```const class* const```.
 - Pointer ***this*** is not an lvalue.
-- **Question: Why can't modify value of this if it's not const after \*? This makes sense intuitively, but not logically. Perhaps same as 5 = 3 is incorrect although 5 is not const int? **
+- By design we can't modify ***this*** although it doesn't contain `const` after `*`
 
 ```cpp
 #include <iostream>
@@ -685,6 +685,7 @@ int main() {
 - `push_back()` creates a temporary object and then moves or copies it into the vector.
 - `emplace_back()` constructs the object directly inside the vector, avoiding the creation of a temporary object.
 - `reserve` will allocate memory but doesn't construct any objects.
+- `resize` will construct 1 object and copy it.
 
 ```cpp
 #include <iostream>
@@ -743,7 +744,9 @@ int main() {
 ```
 
 - ```Const F*``` or ```F const*```: a pointer to type of const F. Can change the pointer itself but not the value it is pointing to.
-- ```F* const```: The pointer itself is const. Can change the value the pointer points to.
+- ```F* const```: The pointer itself is const. Can change the value the pointer points to. Think about `const int`. The const in front means the pointed value can't be modified.
+- ```constexpr```: evaluated compile time; can use during runtime
+- ```consteval```: only for evaluation at compile time. Function with ```constexpr``` or ```consteval``` need to be pure.
 
 ```cpp
 int main() {
@@ -1558,5 +1561,20 @@ int main() {
     Eg val = B;
     assert(val == 6);
     assert(Eg::C == 7);
+}
+```
+
+## Union
+- Occupies only as much space as its largest number.
+- Better to use ```std::variant``` than raw union.
+```cpp
+struct Entry {
+  string name;
+  variant<int*, int> v;
+};
+
+void f(Entry* pe) {
+  if (holds_alternative<int>(pe -> v)) cout << get<int>(pe->v);
+  int* bad = get<int*>(pe->v) // Runtime Error
 }
 ```
