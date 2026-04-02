@@ -89,7 +89,7 @@ void inc(int& value) {
 }
 int main() {
   int a = 48;
-	int& b = a;
+  int& b = a;
   inc(b);
   inc(a); // a not &a. To pass &a we need to declare inc to pass in int pointer
   assert(a == 50);
@@ -237,7 +237,7 @@ int main() {
 - Only present inside methods. Is a pointer to the current object itself.
 - Type of ***this*** is ```class*``` or ```const class*``` depending on whether the method has const. It is ***never*** ```class* const``` or ```const class* const```.
 - Pointer ***this*** is not an lvalue.
-- **Question: Why can't modify value of this if it's not const after \*? This makes sense intuitively, but not logically. Perhaps same as 5 = 3 is incorrect although 5 is not const int? **
+- By design we can't modify ***this*** although it doesn't contain `const` after `*`
 
 ```cpp
 #include <iostream>
@@ -685,6 +685,7 @@ int main() {
 - `push_back()` creates a temporary object and then moves or copies it into the vector.
 - `emplace_back()` constructs the object directly inside the vector, avoiding the creation of a temporary object.
 - `reserve` will allocate memory but doesn't construct any objects.
+- `resize` will construct 1 object and copy it.
 
 ```cpp
 #include <iostream>
@@ -743,7 +744,9 @@ int main() {
 ```
 
 - ```Const F*``` or ```F const*```: a pointer to type of const F. Can change the pointer itself but not the value it is pointing to.
-- ```F* const```: The pointer itself is const. Can change the value the pointer points to.
+- ```F* const```: The pointer itself is const. Can change the value the pointer points to. Think about `const int`. The const in front means the pointed value can't be modified.
+- ```constexpr```: evaluated compile time; can use during runtime
+- ```consteval```: only for evaluation at compile time. Function with ```constexpr``` or ```consteval``` need to be pure.
 
 ```cpp
 int main() {
@@ -937,7 +940,51 @@ int main() {
 }
 ```
 
+## Copy Elision
+- The compiler is allowed to skip constructing a temporary and then copying/moving it, and instead construct the object directly in its final location.
+- Only allowed in a specific list of circumstances.
+  - guaranteed for prvalue (pure rvalue) or RVO (return value optimization). Eg. ```Node p{}``` or ```return Node{}```
+  - possible for NRVO (named return value optimization) Eg. {Node e = Node(5); return e;}
+  - Some exceptions / coroutine case.
+  - There is a philosophical reason for this: you wrote a copy constructor for your class that could do anything, and you expect it to run whenever objects of your class are copied according to the rules of C++. If compilers were to unpredictably remove copies, and thus remove pairs of copy/move constructor & destructor calls, they might break your code.
 
+This is okay:
+```cpp
+struct Node {
+    Node() {}
+    Node(const Node&) {
+        assert(false);
+    }
+};
+Node work() {
+    Node T;
+    return T;
+}
+void consume(Node) {};
+
+int main() {
+    consume(work());
+}
+```
+Unfortunately this is not optimized:
+```cpp
+struct Node {
+    Node() {}
+    Node(const Node&) {
+        assert(false);
+    }
+};
+Node work() {
+    Node T;
+    return T;
+}
+void consume(Node) {};
+
+int main() {
+    auto T = work();
+    consume(T);
+}
+```
 
 ## Thread
 
@@ -1558,5 +1605,20 @@ int main() {
     Eg val = B;
     assert(val == 6);
     assert(Eg::C == 7);
+}
+```
+
+## Union
+- Occupies only as much space as its largest number.
+- Better to use ```std::variant``` than raw union.
+```cpp
+struct Entry {
+  string name;
+  variant<int*, int> v;
+};
+
+void f(Entry* pe) {
+  if (holds_alternative<int>(pe -> v)) cout << get<int>(pe->v);
+  int* bad = get<int*>(pe->v) // Runtime Error
 }
 ```
